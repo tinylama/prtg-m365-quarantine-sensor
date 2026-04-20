@@ -1,0 +1,125 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: write
+
+jobs:
+  smoke:
+    name: Lint + smoke test
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run smoke test
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          .\.github\scripts\smoke-test.ps1
+
+  build-and-release:
+    name: Build offline package + publish release
+    needs: smoke
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compute version
+        id: ver
+        shell: powershell
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $ver = $tag -replace '^v',''
+          "version=$ver"   | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag"       | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Stage offline package
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver      = '${{ steps.ver.outputs.version }}'
+          $stageDir = Join-Path $env:GITHUB_WORKSPACE ("dist\DefenderQuarantinePRTG-$ver")
+          $modDir   = Join-Path $stageDir 'Modules'
+          New-Item -ItemType Directory -Path $modDir -Force | Out-Null
+
+          Write-Host "Copying sensor + helper + docs..."
+          Copy-Item 'Get-DefenderQuarantinePrtg.ps1'         $stageDir -Force
+          Copy-Item 'Initialize-DefenderQuarantineAzure.ps1' $stageDir -Force
+          Copy-Item 'README.md'                              $stageDir -Force
+
+          Write-Host "Saving ExchangeOnlineManagement module into package..."
+          [Net.ServicePointManager]::SecurityProtocol = `
+            [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+          if (-not (Get-PackageProvider -Name NuGet -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -Force -Scope CurrentUser | Out-Null
+          }
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Save-Module -Name ExchangeOnlineManagement -Path $modDir -Force -ErrorAction Stop
+
+          # Quickstart text inside zip root.
+          @(
+            "PRTG Defender Quarantine Sensor - offline package ($ver)"
+            '------------------------------------------------------'
+            '1. Copy Get-DefenderQuarantinePrtg.ps1 (and the Modules folder)'
+            '   to C:\Program Files (x86)\PRTG Network Monitor\Custom Sensors\EXEXML'
+            '2. Run one of:'
+            '   A) Fully automated Azure + sensor bootstrap:'
+            '        .\Initialize-DefenderQuarantineAzure.ps1'
+            '        .\Get-DefenderQuarantinePrtg.ps1 -ImportProfile -ProfileJsonPath <path to JSON>'
+            '   B) Interactive sensor setup only (bring your own app + cert):'
+            '        .\Get-DefenderQuarantinePrtg.ps1 -Setup'
+            '3. Add an EXE/Script Advanced sensor in PRTG pointing at'
+            '   Get-DefenderQuarantinePrtg.ps1'
+            ''
+            'Full docs: README.md'
+          ) | Set-Content -LiteralPath (Join-Path $stageDir 'QUICKSTART.txt') -Encoding UTF8
+
+          "STAGE_DIR=$stageDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Verify module was bundled
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $mod = Join-Path $env:STAGE_DIR 'Modules\ExchangeOnlineManagement'
+          if (-not (Test-Path -LiteralPath $mod)) {
+            throw "Bundled ExchangeOnlineManagement module not found at $mod"
+          }
+          Get-ChildItem $mod | Select-Object -First 5 | Format-Table -AutoSize
+
+      - name: Zip package
+        id: zip
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver  = '${{ steps.ver.outputs.version }}'
+          $zip  = Join-Path $env:GITHUB_WORKSPACE ("dist\DefenderQuarantinePRTG-$ver.zip")
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -Path (Join-Path $env:STAGE_DIR '*') -DestinationPath $zip -Force
+          $size = (Get-Item $zip).Length
+          Write-Host ("Built {0} ({1:N0} bytes)" -f $zip, $size)
+          "zip=$zip" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DefenderQuarantinePRTG-${{ steps.ver.outputs.version }}
+          path: ${{ steps.zip.outputs.zip }}
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.tag }}
+          generate_release_notes: true
+          files: ${{ steps.zip.outputs.zip }}

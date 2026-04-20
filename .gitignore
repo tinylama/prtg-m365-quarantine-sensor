@@ -1,0 +1,27 @@
+# Build output
+/dist/
+/out/
+*.zip
+
+# Local module cache used by the smoke / release workflow
+Modules/
+
+# Sensor runtime state (should never be in git)
+*.dat
+profile.*.json
+
+# Temp / inspection scripts from local iteration
+.parse-check.ps1
+.analyze.ps1
+.inspect.ps1
+.test-metrics.ps1
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+.DS_Store
