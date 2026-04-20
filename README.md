@@ -1,11 +1,6 @@
-# PRTG Defender Quarantine Sensor
+﻿# PRTG Defender Quarantine Sensor
 
-[CI](https://github.com/tinylama/prtg-m365-quarantine-sensor/actions/workflows/release.yml)
-[Latest release](https://github.com/tinylama/prtg-m365-quarantine-sensor/releases/latest)
-[Release date](https://github.com/tinylama/prtg-m365-quarantine-sensor/releases/latest)
-[PowerShell 5.1](https://learn.microsoft.com/en-us/powershell/scripting/windows-powershell/install/installing-windows-powershell)
-[Platform](#2-prerequisites)
-[PRTG](#9-prtg-sensor-creation)
+[![CI status](https://github.com/tinylama/prtg-m365-quarantine-sensor/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/tinylama/prtg-m365-quarantine-sensor/actions/workflows/release.yml) [![Latest release](https://img.shields.io/github/v/release/tinylama/prtg-m365-quarantine-sensor?sort=semver&display_name=tag&label=release)](https://github.com/tinylama/prtg-m365-quarantine-sensor/releases/latest) [![Release date](https://img.shields.io/github/release-date/tinylama/prtg-m365-quarantine-sensor)](https://github.com/tinylama/prtg-m365-quarantine-sensor/releases/latest) [![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE?logo=powershell&logoColor=white)](https://learn.microsoft.com/en-us/powershell/scripting/windows-powershell/install/installing-windows-powershell) [![Platform Windows](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)](#2-prerequisites) [![PRTG EXE Script Advanced](https://img.shields.io/badge/PRTG-EXE%2FScript%20Advanced-1B73C0)](#9-prtg-sensor-creation)
 
 A PRTG **EXE/Script Advanced** sensor for Microsoft 365 Defender (Exchange
 Online) quarantine metrics. Certificate-based app-only authentication, 21
