@@ -1,7 +1,11 @@
 name: release
 
 on:
+  # Run the smoke job on every push to main and every PR so the README
+  # CI badge reflects the current state of main. The build-and-release
+  # job is still gated on a 'v*' tag via its job-level `if:` below.
   push:
+    branches: [ main, master ]
     tags:
       - 'v*'
   workflow_dispatch:
